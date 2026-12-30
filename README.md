@@ -1,19 +1,73 @@
 # FraudShield AI
 
-## Project Objective
+End-to-end credit card fraud detection and MLOps system covering dataset validation, chronological splitting, imbalanced model comparison, business-cost threshold optimization, MLflow experiment tracking, FastAPI inference, optimized Docker containerization, Prometheus/Grafana observability, and GitHub Actions CI.
 
-Build a production-oriented credit card fraud detection system that scores transactions with calibrated fraud probabilities, supports configurable cost-sensitive decision thresholds, tracks experiments, serves predictions via an API, and monitors operational and model behavior.
+## Problem Statement & Project Overview
 
-## Description
+Credit card fraud is an extreme rare-event classification problem (`0.1727%` positive class in the European Credit Card Fraud dataset). Optimizing raw accuracy is misleading because predicting "legitimate" for every transaction yields `99.83%` accuracy while missing 100% of fraud. FraudShield AI addresses this with leakage-free chronological splitting, **PR-AUC**-driven model selection, asymmetric cost-sensitive threshold tuning, reproducible local MLflow tracking, a strict-schema FastAPI scoring service, a minimal inference-only Docker image (`165 MB` compressed), Prometheus/Grafana monitoring, and automated CI verification.
 
-FraudShield AI is an end-to-end machine learning and MLOps engineering project designed around clean, modular Python architecture, leakage-free data processing, and reproducible deployment practices. Rather than optimizing raw accuracy on imbalanced transaction data, the system will focus on ranking performance, business-cost threshold optimization, experiment traceability, automated testing, and containerized observability as the project progresses through structured engineering phases.
+## Technology Stack
 
-## Initial Technology Stack
+- **Language & Core Data:** Python `3.11`, NumPy, Pandas, SciPy, Joblib
+- **ML & Experiment Tracking:** Scikit-learn, XGBoost (training only, lazily imported), MLflow
+- **EDA & Visualization:** Matplotlib, Seaborn
+- **API Serving & Validation:** FastAPI, Uvicorn, Pydantic
+- **Containerization & Orchestration:** Docker (`python:3.11-slim`), Docker Compose
+- **Monitoring & Observability:** `prometheus-client`, Prometheus, Grafana
+- **Testing, Quality & CI:** Pytest, HTTPX, Ruff, GitHub Actions
 
-- **Language:** Python 3.11
-- **Core Data & ML (Phase 1 baseline):** NumPy, Pandas, Scikit-learn, Matplotlib, Seaborn
-- **Testing & Code Quality:** Pytest, Ruff
-- **Version Control:** Git
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    D["Raw Dataset<br/>(data/raw/creditcard.csv)"] --> V["Validation<br/>(data_validation.py)"]
+    V --> P["Preprocessing<br/>(data_preprocessing.py)"]
+    P --> S["Chronological Split<br/>(70% / 15% / 15%)"]
+    S --> T["Model Training<br/>(LR, RF, XGBoost)"]
+    T --> E["Validation Evaluation<br/>(PR-AUC / ROC-AUC)"]
+    E --> O["Threshold Optimization<br/>(threshold_optimization.py)"]
+    E --> M["MLflow Tracking<br/>(experiment_tracking.py)"]
+    O --> M
+    O --> A["Saved Model Artifacts<br/>(artifacts/)"]
+    A --> F["FastAPI Inference<br/>(api.py: /, /health, /predict, /metrics)"]
+    F --> K["Docker Image<br/>(fraudshield-api:latest)"]
+    K --> PR["Prometheus<br/>(Scrape /metrics)"]
+    PR --> GR["Grafana Dashboard<br/>(6 Provisioned Panels)"]
+
+    GH["GitHub Actions CI<br/>(.github/workflows/ci.yml)"] -. "Ruff + Pytest + Compose Check +<br/>Synthetic Docker Smoke Test" .-> K
+```
+
+## Project Structure
+
+```text
+FraudShield-AI/
+├── .github/workflows/ci.yml             # GitHub Actions CI pipeline
+├── artifacts/                           # Local Git-ignored model & threshold artifacts
+├── data/raw/creditcard.csv              # Local Git-ignored raw dataset
+├── grafana/
+│   ├── dashboards/fraudshield_overview.json
+│   └── provisioning/                    # Auto-provisioned datasource & dashboard
+├── mlruns/                              # Local Git-ignored MLflow tracking store
+├── notebooks/01_dataset_exploration.ipynb
+├── src/fraudshield/
+│   ├── __init__.py
+│   ├── data_validation.py               # Phase 2 schema & quality checks
+│   ├── data_preprocessing.py            # Phase 3 chronological split & scaling
+│   ├── model_training.py                # Phase 4 LR, RF, XGBoost training & selection
+│   ├── threshold_optimization.py        # Phase 5 cost optimization & calibration check
+│   ├── experiment_tracking.py           # Phase 6 local MLflow logging
+│   └── api.py                           # Phase 7 & 9 FastAPI inference + /metrics
+├── tests/                               # 85 automated unit & API tests
+├── .dockerignore
+├── .gitattributes
+├── .gitignore
+├── Dockerfile                           # Inference-only container (no XGBoost/MLflow)
+├── docker-compose.yml                   # Local API + Prometheus + Grafana stack
+├── prometheus.yml                       # Prometheus scrape config
+├── requirements-inference.txt           # Minimal runtime inference dependencies
+├── requirements.txt                     # Inference + training/EDA/MLflow dependencies
+└── requirements-dev.txt                 # Complete dev & test dependencies
+```
 
 ## Python Environment Setup (Windows PowerShell)
 
@@ -29,28 +83,51 @@ Expected output: `Python 3.11.9`
 
 ## Dependency Installation
 
-With `.venv` activated, install runtime and development dependencies:
+With `.venv` activated, install full development/training or inference-only dependencies:
 
 ```powershell
 python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 ```
 
-## Running Tests & Linting
+- Inference-only runtime: `pip install -r requirements-inference.txt`
+- Training + EDA + MLflow + inference: `pip install -r requirements.txt`
+- Full development + testing: `pip install -r requirements-dev.txt`
 
-With `.venv` activated from the project root:
+## End-to-End Commands (Windows PowerShell)
+
+With `.venv` activated from the project root (and `data/raw/creditcard.csv` present for steps 1–4):
 
 ```powershell
+# Enable src/ package discovery for this PowerShell session
 $env:PYTHONPATH = "src"
-pytest
-ruff check src tests
+
+# 1. Validate raw dataset
+python -m fraudshield.data_validation
+
+# 2. Verify chronological splitting & scaling
+python -m fraudshield.data_preprocessing
+
+# 3. Train & compare models on validation data (saves provisional model)
+python -m fraudshield.model_training
+
+# 4. Run threshold & business-cost optimization (saves threshold metadata)
+python -m fraudshield.threshold_optimization
+
+# 5. Log Phase 4 & 5 experiments to local MLflow (mlruns/)
+python -m fraudshield.experiment_tracking
+
+# 6. Run full test & lint checks
+pytest -q
+ruff check .
+ruff format --check .
 ```
 
 ## Current Development Status
 
-**Phase 1 — Initial Environment & Project Setup (Complete).**
+**Phases 0–10 Complete (Local End-to-End ML Pipeline, API, Docker, Monitoring & GitHub Actions CI).**
 
-The repository structure, Git configuration, Python 3.11 virtual environment, base dependencies, and environment sanity tests are initialized. Data ingestion, exploratory data analysis, model training, experiment tracking, API serving, containerization, and monitoring are **not** yet implemented and will be added in subsequent phases.
+Dataset validation, EDA, chronological preprocessing, model comparison, threshold optimization, MLflow tracking, FastAPI serving, inference-only Docker packaging, Prometheus/Grafana monitoring, and GitHub Actions CI are implemented and verified. Cloud deployment, automated retraining, drift detection, and live ground-truth feedback remain future enhancements.
 
 ## Phase 2 — Dataset Validation & Exploratory Data Analysis
 
@@ -290,3 +367,34 @@ Added an automated GitHub Actions CI workflow in [`.github/workflows/ci.yml`](.g
 - **Why Synthetic Artifacts Are Used in CI:** Real model artifacts (`artifacts/`) and raw datasets (`data/`) are intentionally Git-ignored. Generating a tiny synthetic `RandomForestClassifier` bundle inside the temporary runner workspace lets CI verify Docker image assembly and API contract behavior without committing large binary models or data. These synthetic CI artifacts are **never** used for model evaluation and do **not** represent real model performance.
 - **Inspecting GitHub Actions Results:** Once pushed to GitHub, open the repository's **Actions** tab and select the **FraudShield AI CI** workflow run to inspect per-step logs and status checks.
 - **Why No Cloud Deployment Is Configured:** No cloud target or deployment credentials have been defined or provisioned for FraudShield AI yet; Phase 10 focuses strictly on repeatable Continuous Integration.
+
+## Known Limitations & Scope Boundaries
+
+1. **Dataset Limitations:**
+   - Contains `284,807` transactions (`492` frauds, `~0.1727%`) covering roughly `48` hours.
+   - `V1`–`V28` are already PCA-transformed; original cardholder identities, merchant identities, and calendar dates are unavailable, so customer-level or merchant-level fraud patterns cannot be inferred.
+   - `1,081` extra exact duplicate rows were retained because their provenance (genuine retries vs. logging duplicates) cannot be established; chronological splitting (`70/15/15`) preserves temporal order.
+2. **Model Generalization Limitations:**
+   - Candidate models were compared on validation data (`RandomForestClassifier` selected via validation PR-AUC = `0.871401`), and threshold `0.25` was optimized on validation data, while the held-out test set (`42,721` rows, `52` frauds) remained isolated during selection and thresholding.
+   - Because the dataset spans a limited historical window and no external banking dataset validation has been performed, real-world fraud performance on other populations may differ and is not guaranteed.
+3. **Business-Cost Assumptions:**
+   - Threshold `0.25` was selected on validation data using **hypothetical normalized cost units** (`FP Cost = 1`, `FN Cost = 10`).
+   - The observed `~32.14%` reduction in normalized validation cost (`140.0` → `95.0` units) is an experimental trade-off metric, **not** measured real-world banking or currency savings.
+4. **Production Ground-Truth Monitoring (Not Implemented):**
+   - Prometheus currently tracks HTTP request counts, request duration, `FRAUD`/`LEGITIMATE` prediction counts, and probability distribution only.
+   - It does **not** measure actual production precision, recall, F1, accuracy, false-positive rate, or false-negative rate because the service does not receive verified ground-truth transaction labels (`Class`). Calculating genuine production performance requires a trusted delayed transaction-outcome feedback mechanism.
+5. **Data & Model Drift Detection (Not Implemented):**
+   - Prediction probability histograms (`fraudshield_prediction_probability`) reflect model output distribution only and are **not** complete drift detection.
+   - Distinct monitoring dimensions—(1) prediction distribution monitoring, (2) input feature drift detection, (3) prediction drift detection, and (4) model performance degradation monitoring—require reference training distributions, statistical drift tests, configurable thresholds, alerts, and ground-truth labels.
+6. **Continuous Deployment & Cloud Hosting (Not Implemented):**
+   - GitHub Actions CI validates code and builds/smoke-tests the inference container, and Docker Compose runs the API, Prometheus, and Grafana locally.
+   - Automated Continuous Deployment (CD) and public cloud deployment (AWS/GCP/Azure/etc.) are not implemented because no deployment target or credentials are configured.
+7. **Automated Model Retraining (Not Implemented):**
+   - Training, MLflow tracking, model selection/artifact persistence, and FastAPI serving are implemented as modular offline/serving stages, without scheduled or automated retraining pipelines.
+
+## Future Improvements
+
+- **Continuous Deployment (CD) & Artifact Registry:** Publish versioned inference images and model artifacts to a registry and automate staged deployment after CI passes.
+- **Ground-Truth Feedback & Drift Monitoring:** Integrate delayed chargeback/outcome labels to measure live precision/recall/F1, and compare incoming feature/prediction distributions against training reference baselines with statistical drift tests and alerting.
+- **Automated Retraining Lifecycle:** Add scheduled/triggered retraining on newly labelled transactions with candidate vs. champion evaluation, approval gates, model replacement, and rollback support.
+- **Public Cloud Deployment:** Host the containerized API and monitoring stack on a managed cloud environment with TLS, authentication, and secret management.
