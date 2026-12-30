@@ -1,0 +1,53 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Git metadata
+.git/
+.gitignore
+.gitattributes
+
+# Raw & processed datasets
+data/
+
+# Notebooks, tests, and MLflow tracking
+notebooks/
+tests/
+mlruns/
+
+# Caches and build artifacts
+__pycache__/
+**/__pycache__/
+*.py[cod]
+**/*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Secrets, environment files, and editor files
+.env
+.env.*
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Documentation, dev-only, and orchestration files
+*.md
+requirements-dev.txt
+prometheus.yml
+docker-compose.yml
+grafana/
+
+# Keep only the required runtime artifacts
+artifacts/*
+!artifacts/provisional_model.joblib
+!artifacts/threshold_metadata.json
